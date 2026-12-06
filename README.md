@@ -13,7 +13,7 @@ The whole route on the map page, coloured by gradient, on the Hammerhead Karoo: 
 
 ## What it does
 
-RouteProfile adds one data field, **Route profile**, made for the map page: the map keeps most of the screen, the profile of the route you are navigating sits in a full-width row **at the top** (see Install for why not at the bottom).
+RouteProfile adds a data field, **Route profile**, made for the map page: the map keeps most of the screen, the profile of the route you are navigating sits in a full-width row **at the top** (see Install for why not at the bottom).
 
 - **The whole route**, start to finish. The part you have ridden is grey; the part ahead is coloured by gradient: green below 3 %, yellow 3–6 %, orange 6–9 %, red 9–12 %, dark red from 12 %, blue downhill.
 - **Where you are**: a dot and a vertical line, and beside the dot the **instant grade** of the stretch you are on (`8 %`, `−5 %` downhill), the value of the Karoo's own Grade field, in the same colours as the profile. It never covers the numbers at the top; with no grade from the Karoo it is not shown.
@@ -66,7 +66,7 @@ Open **RouteProfile** from the Karoo's app list.
   | Cat 1 | 640 m | 8 km at 8 % |
   | HC | 800 m | 10 km at 8 % |
 
-- **FIELD PREVIEW**: the field drawn by its own code at the real sizes of the Karoo cells (map page bottom row: whole route, a climb fitted by the auto zoom, the next 10 km; a taller cell, a half cell, no route), with a sample route.
+- **FIELD PREVIEW**: the field drawn by its own code at the real sizes of the Karoo cells (map page top row: whole route, a climb fitted by the auto zoom, the next 10 km; a taller cell, a half cell, no route), with a sample route.
 
 ![The climbs popup](docs/climbs.png)
 

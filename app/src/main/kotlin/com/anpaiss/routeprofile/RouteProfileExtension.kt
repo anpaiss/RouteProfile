@@ -2,6 +2,7 @@ package com.anpaiss.routeprofile
 
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.KarooExtension
+import io.hammerhead.karooext.models.ActiveRidePage
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.OnLocationChanged
 import io.hammerhead.karooext.models.OnNavigationState
@@ -25,7 +26,7 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
             private set
 
         /** BetterETA's "Time to Top" stream: seconds, and the metres to the top under [TOP_M_FIELD]. */
-        const val BETTER_ETA_TOP = "TYPE_EXT::better-eta::eta-time-to-top"
+        val BETTER_ETA_TOP = DataType.dataTypeId("better-eta", "eta-time-to-top")
         const val TOP_M_FIELD = "top_m"
         /** Above this (about 4 km/h) the rider is moving. */
         const val MOVING_MS = 1.1
@@ -35,6 +36,19 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     private val consumers = mutableListOf<String>()
     private val _state = MutableStateFlow(ProfileState())
     val state: StateFlow<ProfileState> get() = _state
+    /**
+     * The consumers run on Binder threads, the tap and the settings on the main thread: every change of the
+     * route, the positions, [manual] and [_state] happens under this lock (Gemini 8.A.1, 6/12/2026).
+     */
+    private val lock = Any()
+    /** karoo-ext keeps the consumers across a reconnection and calls the connect callback again: subscribe once. */
+    private var subscribed = false
+    /** The Karoo's climbs last placed for this route: the same again is no work (Gemini 8.A.3). */
+    private var lastKarooClimbs: List<ClimbSpan> = emptyList()
+
+    private val _visible = MutableStateFlow<Set<String>?>(null)
+    /** The data type ids on the ride page being shown; null = not known yet (everything draws). */
+    val visible: StateFlow<Set<String>?> get() = _visible
 
     @Volatile private var routeKey = ""
     @Volatile private var routeLengthM: Double? = null
@@ -45,7 +59,7 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     @Volatile private var manual: Zoom? = null
     @Volatile private var lastAuto: Zoom = Zoom.WHOLE
 
-    override val types by lazy { listOf(ProfileDataType(extension, state)) + ClimbFieldDataType.all(extension, state) }
+    override val types by lazy { listOf(ProfileDataType(extension, state, visible)) + ClimbFieldDataType.all(extension, state, visible) }
 
     override fun onCreate() {
         super.onCreate()
@@ -55,8 +69,10 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     }
 
     override fun onDestroy() {
-        consumers.forEach { runCatching { karoo.removeConsumer(it) } }
-        consumers.clear()
+        synchronized(lock) {
+            consumers.forEach { runCatching { karoo.removeConsumer(it) } }
+            consumers.clear()
+        }
         karoo.disconnect()
         if (instance === this) instance = null
         super.onDestroy()
@@ -78,20 +94,30 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
         if (p != _state.value.paused) _state.value = _state.value.copy(paused = p)
     }
 
-    private fun subscribe() {
+    private fun subscribe() = synchronized(lock) {
+        if (subscribed) return
+        subscribed = true
         consumers += karoo.addConsumer(RideState.Params, { _ -> }, {}) { r: RideState ->
-            _rideState.value = r
-            recording = r is RideState.Recording
-            updatePaused()
+            synchronized(lock) {
+                _rideState.value = r
+                recording = r is RideState.Recording
+                updatePaused()
+            }
         }
-        consumers += karoo.addConsumer(OnNavigationState.Params, { _ -> }, {}) { e: OnNavigationState -> onNav(e.state) }
+        consumers += karoo.addConsumer(OnNavigationState.Params, { _ -> }, {}) { e: OnNavigationState -> synchronized(lock) { onNav(e.state) } }
+        // the page being shown: the fields draw only there (Gemini 8.A.2)
+        consumers += karoo.addConsumer(ActiveRidePage.Params, { _ -> }, {}) { e: ActiveRidePage ->
+            _visible.value = e.page.elements.map { it.dataTypeId }.toSet()
+        }
         consumers += karoo.addConsumer(
             OnStreamState.StartStreaming(DataType.Type.DISTANCE_TO_DESTINATION), { _ -> }, {}
         ) { e: OnStreamState ->
             val v = (e.state as? StreamState.Streaming)?.dataPoint?.values?.get(DataType.Field.DISTANCE_TO_DESTINATION)
-            val len = routeLengthM
-            karooPosM = if (v != null && len != null && v >= 0) (len - v).coerceIn(0.0, len) else null
-            publish()
+            synchronized(lock) {
+                val len = routeLengthM
+                karooPosM = if (v != null && len != null && v >= 0) (len - v).coerceIn(0.0, len) else null
+                publish()
+            }
         }
         // BetterETA's time to the next top, when it is installed (its own model, never the Karoo's times)
         consumers += karoo.addConsumer(
@@ -102,26 +128,32 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
             val m = v?.get(TOP_M_FIELD)
             // the Karoo passes on only the main value of another extension's stream (14/11/2026: "top_m" never
             // arrived), so the metres to the top are a check when present, not a requirement
-            _state.value = _state.value.copy(betterTop = if (sec != null && sec >= 0) sec to (m ?: -1.0) else null)
+            synchronized(lock) {
+                _state.value = _state.value.copy(betterTop = if (sec != null && sec >= 0 && sec.isFinite()) sec to (m ?: -1.0) else null)
+            }
         }
         // speed: moving without recording (a ride not started yet, or KarooSim) still counts as riding for the tap
         consumers += karoo.addConsumer(
             OnStreamState.StartStreaming(DataType.Type.SPEED), { _ -> }, {}
         ) { e: OnStreamState ->
-            speedMs = (e.state as? StreamState.Streaming)?.dataPoint?.values?.get(DataType.Field.SPEED) ?: 0.0
-            updatePaused()
+            synchronized(lock) {
+                speedMs = (e.state as? StreamState.Streaming)?.dataPoint?.values?.get(DataType.Field.SPEED) ?: 0.0
+                updatePaused()
+            }
         }
         // the Karoo's instant grade, the value of its native Grade field (already smoothed by the Karoo)
         consumers += karoo.addConsumer(
             OnStreamState.StartStreaming(DataType.Type.ELEVATION_GRADE), { _ -> }, {}
         ) { e: OnStreamState ->
             val g = (e.state as? StreamState.Streaming)?.dataPoint?.values?.get(DataType.Field.ELEVATION_GRADE)
-            _state.value = _state.value.copy(gradePct = g?.takeIf { it.isFinite() })
+            synchronized(lock) { _state.value = _state.value.copy(gradePct = g?.takeIf { it.isFinite() }) }
         }
         consumers += karoo.addConsumer(OnLocationChanged.Params, { _ -> }, {}) { e: OnLocationChanged ->
-            val p = projection ?: return@addConsumer
-            gpsPosM = p.along(e.lat, e.lng, hintM = gpsPosM ?: karooPosM)
-            publish()
+            synchronized(lock) {
+                val p = projection ?: return@addConsumer
+                gpsPosM = p.along(e.lat, e.lng, hintM = gpsPosM ?: karooPosM)
+                publish()
+            }
         }
     }
 
@@ -137,17 +169,23 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
         if (line.isBlank() || elev.isBlank()) {
             if (routeKey.isNotEmpty() && nav !is OnNavigationState.NavigationState.NavigatingRoute &&
                 nav !is OnNavigationState.NavigationState.NavigatingToDestination) clearRoute()
+            // another route with no elevation: nothing to draw, not the old route (Gemini 8.A.3)
+            else if (routeKey.isNotEmpty() && line.isNotBlank() && !routeKey.startsWith("${line.hashCode()}/")) clearRoute()
             return   // a transient empty polyline while navigating keeps the route we have
         }
         val key = "${line.hashCode()}/${elev.hashCode()}/$reversed"
         if (key == routeKey) {
-            // the Karoo's climbs as soon as it sends them (they win over ours); none yet: ours stay
-            if (climbSpans.isNotEmpty()) _state.value.profile?.let { p ->
+            // the Karoo's climbs as soon as it sends them (they win over ours); none yet: ours stay.
+            // Placed once per new list, and published at once: the climb fields and the auto zoom see them now.
+            if (climbSpans.isNotEmpty() && climbSpans != lastKarooClimbs) _state.value.profile?.let { p ->
+                lastKarooClimbs = climbSpans
                 _state.value = _state.value.copy(climbs = placeClimbs(climbSpans, p))
+                publish()
             }
             return
         }
         routeKey = key
+        lastKarooClimbs = climbSpans
         var samples = Polyline.distanceElevation(elev)
         var pts = Polyline.latLng(line)
         if (reversed && samples.isNotEmpty()) {
@@ -168,7 +206,8 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     /** The Karoo's climbs placed on the route when they check out against its elevation, else ours. */
     private fun placeClimbs(karoo: List<ClimbSpan>, p: Profile): List<ClimbSpan> {
         val own = ClimbDetector.find(p.ele, p.stepM)
-        return ClimbDetector.align(karoo, own, p::elevationAt, p.totalM) ?: own
+        // a climb of no length has no grade (0/0 in the fields, Gemini 8.A.4)
+        return (ClimbDetector.align(karoo, own, p::elevationAt, p.totalM) ?: own).filter { it.lengthM > 0.0 }
     }
 
     private data class RouteData(
@@ -178,14 +217,16 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     )
 
     private fun clearRoute() {
-        routeKey = ""; routeLengthM = null; projection = null
+        routeKey = ""; routeLengthM = null; projection = null; lastKarooClimbs = emptyList()
         karooPosM = null; gpsPosM = null; manual = null
         _state.value = ProfileState(paused = _state.value.paused, gradePct = _state.value.gradePct)
     }
 
     private fun publish() {
         val s = _state.value
-        val pos = karooPosM ?: gpsPosM
+        // never past the profile's end: it stops up to one step short of the Karoo's route length, and the dot
+        // and the grade vanished in the last metres (Gemini 8.A.4)
+        val pos = (karooPosM ?: gpsPosM)?.let { p -> s.profile?.let { p.coerceAtMost(it.totalM) } ?: p }
         // the climb near or under the rider, among the categories switched on in the app
         val climb = ZoomLogic.activeClimb(pos, s.climbs, Prefs.zoomCategories(this), Prefs.autoNearM(this))
         val auto = if (Prefs.autoZoom(this) && climb != null) Zoom.CLIMB else Zoom.WHOLE
@@ -201,12 +242,13 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     private fun total(s: ProfileState) = s.profile?.totalM ?: 0.0
 
     /** Whole route -> the climb (when one is near) -> 10 -> 5 -> 2 km -> whole route, skipping views longer than the route. */
-    fun onTap() {
+    fun onTap() = synchronized(lock) {
         val s = _state.value
-        manual = ZoomLogic.next(s.zoom, s.climb != null, total(s))
-        _state.value = s.copy(zoom = manual!!, climbSpanM = 0.0)
+        val z = ZoomLogic.next(s.zoom, s.climb != null, total(s))
+        manual = z
+        _state.value = s.copy(zoom = z, climbSpanM = 0.0)
     }
 
     /** The app page changed the auto-zoom switch. */
-    fun settingsChanged() { manual = null; publish() }
+    fun settingsChanged() = synchronized(lock) { manual = null; publish() }
 }

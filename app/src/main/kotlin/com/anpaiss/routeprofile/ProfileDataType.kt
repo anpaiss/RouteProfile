@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -29,12 +30,23 @@ import kotlinx.coroutines.launch
 class ProfileDataType(
     extension: String,
     private val state: StateFlow<ProfileState>,
+    private val visible: StateFlow<Set<String>?>,
 ) : DataTypeImpl(extension, TYPE_ID) {
 
     companion object {
         const val TYPE_ID = "route-profile"
         /** The rider moves ~10 m/s at most on an e-MTB: a redraw every 2 s is plenty and cheap. */
         private const val REDRAW_MS = 2_000L
+
+        /** Only what the field draws: no route draws "No route" whatever the grade or the speed do (Gemini 8.A.2). */
+        fun ProfileState.forDrawing(): ProfileState =
+            if (profile == null) ProfileState(paused = paused, smooth = smooth, graphOnly = graphOnly)
+            else copy(fields = ClimbFields(), betterTop = if (zoom == Zoom.CLIMB) betterTop else null)
+
+        /** A change the rider made or must see now (a tap, a pause, a new route, the settings): no 2 s wait. */
+        fun urgent(a: ProfileState, b: ProfileState): Boolean =
+            a.profile !== b.profile || a.zoom != b.zoom || a.paused != b.paused || a.smooth != b.smooth ||
+                a.graphOnly != b.graphOnly || a.climb != b.climb || a.climbSpanM != b.climbSpanM
     }
 
     override fun startStream(emitter: Emitter<StreamState>) {
@@ -57,18 +69,27 @@ class ProfileDataType(
         val climbsPopup = if (config.preview) null else ClimbsActivity.pendingIntent(context)
         scope.launch {
             emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            val source = if (config.preview) flowOf(ProfileState.sample()) else state
+            val source = if (config.preview) flowOf(ProfileState.sample())
+                else state.map { it.forDrawing() }.whileVisible(visible, dataTypeId)
             var last: ProfileState? = null
-            source.distinctUntilChanged().collect { s ->
-                if (s == last) return@collect
-                last = s
+            var drawnAt = 0L
+            // The position and the grade at most every 2 s; a tap, a pause or a new route at once (the old
+            // delay() after each drawing held a tap up to 2 s, Gemini 8.A.2). A newer state cancels the wait.
+            source.distinctUntilChanged().collectLatest { s ->
+                val prev = last
+                if (s == prev) return@collectLatest
+                if (prev != null && !urgent(prev, s)) {
+                    val wait = REDRAW_MS - (System.currentTimeMillis() - drawnAt)
+                    if (wait > 0) delay(wait)
+                }
                 try {
                     val views = RemoteViews(context.packageName, R.layout.view_profile)
                     views.setImageViewBitmap(R.id.iv, ProfileRenderer.render(s, w, h, density))
                     (if (s.paused) climbsPopup else tap)?.let { views.setOnClickPendingIntent(R.id.root, it) }
                     emitter.updateView(views)
                 } catch (_: Exception) { /* never take the field down with a drawing error */ }
-                delay(REDRAW_MS)
+                last = s
+                drawnAt = System.currentTimeMillis()
             }
         }
         emitter.setCancellable { scope.cancel() }

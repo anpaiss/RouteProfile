@@ -38,10 +38,6 @@ class MainActivity : Activity() {
             text = "Auto zoom on climbs"; textSize = 17f
             isChecked = Prefs.autoZoom(this@MainActivity)
             setPadding(0, dp(12), 0, dp(4))
-            setOnCheckedChangeListener { _, on ->
-                Prefs.setAutoZoom(this@MainActivity, on)
-                RouteProfileExtension.instance?.settingsChanged()
-            }
         }
         col.addView(sw)
         col.addView(text("On: when a climb is near, and while you are on it, the field zooms on that climb, then shows the whole route again. " +

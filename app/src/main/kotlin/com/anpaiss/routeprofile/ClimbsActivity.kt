@@ -106,7 +106,7 @@ class ClimbsActivity : Activity() {
                             compoundDrawableTintList = android.content.res.ColorStateList.valueOf(fg)
                         }
                     })
-                    if (r.next) row.addView(text(r.inM?.let { if (it < 1.0) "you are on it" else String.format(Locale.US, "in %.1f km", it / 1000.0) } ?: "",
+                    if (r.next) row.addView(text(r.inM?.let { if (it < 1.0) "you are on it" else "in " + ClimbFieldDataType.distance(it.coerceAtLeast(10.0)) } ?: "",
                         17f, fg, bold = true))
                     rows.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(6) })
                 }

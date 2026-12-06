@@ -73,6 +73,7 @@ object ProfileRenderer {
         val gap = 8 * px
         var x = rx + gap
         if (x + tw + padX > right) x = rx - gap - tw
+        if (right - left < tw + 2 * padX) return   // a cell narrower than the pill: coerceIn would throw
         x = x.coerceIn(left + padX, right - tw - padX)
         val base = (ry - 6 * px).coerceIn(top + th + padY, bottom - padY)
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC000000.toInt() }
@@ -199,6 +200,7 @@ object ProfileRenderer {
         var lo = Double.MAX_VALUE; var hi = -Double.MAX_VALUE
         var m = from
         while (m <= to) { val e = p.elevationAt(m); lo = minOf(lo, e); hi = maxOf(hi, e); m += p.stepM }
+        p.elevationAt(to).let { lo = minOf(lo, it); hi = maxOf(hi, it) }   // the window's end, between two steps
         if (hi - lo < 60.0) { val mid = (hi + lo) / 2; lo = mid - 30; hi = mid + 30 }
         val padE = (hi - lo) * 0.08
         lo -= padE; hi += padE

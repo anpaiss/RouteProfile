@@ -57,7 +57,7 @@ object NativeField {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
         val canvas = Canvas(bmp)
         val pad = PAD_H_DP * dm.density
-        val room = w - 2 * pad
+        val room = (w - 2 * pad).coerceAtLeast(1f)
         fun x(textW: Float) = when (config.alignment) {
             ViewConfig.Alignment.LEFT  -> pad
             ViewConfig.Alignment.RIGHT -> w - pad - textW

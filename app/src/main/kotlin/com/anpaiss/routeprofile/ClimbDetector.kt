@@ -48,7 +48,12 @@ object ClimbDetector {
                 val rise = elevAt(c.endM.coerceAtMost(totalM)) - elevAt(c.startM.coerceAtLeast(0.0))
                 kotlin.math.abs(rise - c.ascentM) <= maxOf(ALIGN_TOLERANCE_MIN_M, ALIGN_TOLERANCE * c.ascentM)
             }
-            if (fits) return moved
+            // inside the route: a start at -30 m printed "km -0.0" and counted the rider on the climb before
+            // the first fix (Gemini 8.A.4)
+            if (fits) return moved.map { c ->
+                val start = c.startM.coerceAtLeast(0.0)
+                c.copy(startM = start, lengthM = (c.endM.coerceAtMost(totalM) - start).coerceAtLeast(0.0))
+            }
         }
         return null
     }
