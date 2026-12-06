@@ -70,15 +70,17 @@ class ProfileDataType(
         scope.launch {
             emitter.onNext(UpdateGraphicConfig(showHeader = false))
             val source = if (config.preview) flowOf(ProfileState.sample())
-                else state.map { it.forDrawing() }.whileVisible(visible, dataTypeId)
+                // distinct BEFORE the visibility filter: back on the page the last state comes again and is drawn at
+                // once, the Karoo may have lost the view meanwhile (Gemini 9.E.4)
+                else state.map { it.forDrawing() }.distinctUntilChanged().whileVisible(visible, dataTypeId)
             var last: ProfileState? = null
             var drawnAt = 0L
             // The position and the grade at most every 2 s; a tap, a pause or a new route at once (the old
             // delay() after each drawing held a tap up to 2 s, Gemini 8.A.2). A newer state cancels the wait.
-            source.distinctUntilChanged().collectLatest { s ->
+            source.collectLatest { s ->
                 val prev = last
-                if (s == prev) return@collectLatest
-                if (prev != null && !urgent(prev, s)) {
+                // the same state again = back on the page: at once, like an urgent change
+                if (prev != null && s != prev && !urgent(prev, s)) {
                     val wait = REDRAW_MS - (System.currentTimeMillis() - drawnAt)
                     if (wait > 0) delay(wait)
                 }
