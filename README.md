@@ -11,6 +11,17 @@ The whole route on the map page, coloured by gradient, on the Hammerhead Karoo: 
 
 ![RouteProfile at the top of the map page: the climb ahead, 8.1 km, +778 m, 10 % (a simulated ride on the Menador)](docs/map.png)
 
+## What's new in the next version (not released yet)
+
+- **Miles and feet** when the Karoo's profile is set to imperial: the profile, the climb fields, the climbs list, the zoom levels and the settings. The zoom levels keep their length (10, 5, 2 km) and show it in miles (6.2, 3.1, 1.2 mi).
+- **A tap answers at once**: zoom and pause no longer wait up to 2 seconds.
+- **Fixes**
+  - Back on its page, the profile is drawn again at once; it could stay blank until the next change.
+  - A new route without elevation clears the old profile instead of showing it.
+  - The dot and the grade stay to the very end of the route.
+  - The climb fields follow the light and dark mode; the climbs list says "in 30 m", not "in 0.0 km".
+  - The profile is drawn only while its page is on screen, which saves battery.
+
 ## What it does
 
 RouteProfile adds a data field, **Route profile**, made for the map page: the map keeps most of the screen, the profile of the route you are navigating sits in a full-width row **at the top** (see Install for why not at the bottom).
