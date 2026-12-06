@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         col.addView(text("RouteProfile", 26f, bold = true))
         col.addView(text("The whole route's elevation, coloured by gradient, with where you are and the distance and climb still to go. " +
             "Put \"Route profile\" in the top row of the map page, full width (add it as the third field, or alone): at the bottom it would cover your position arrow. " +
-            "Tap the field: whole route, the climb (when one is near), next 10, 5, 2 km, whole route again; before the start or with the ride paused, the list of the climbs.", 15f))
+            "Tap the field: whole route, the climb (when one is near), next ${Units.span(10_000.0)}, ${Units.span(5_000.0)}, ${Units.span(2_000.0)}, whole route again; before the start or with the ride paused, the list of the climbs.", 15f))
 
         val sw = Switch(this).apply {
             text = "Auto zoom on climbs"; textSize = 17f
@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             "A tap always switches; the automatic choice takes over again at the next climb.", 13f))
 
         col.addView(text("Zoom in before the climb", 15f, bold = true).apply { setPadding(0, dp(12), 0, dp(2)) })
-        val nears = listOf(2_000.0 to "2 km", 1_000.0 to "1 km", 500.0 to "500 m")
+        val nears = listOf(2_000.0, 1_000.0, 500.0).map { it to Units.span(it) }
         val nearGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; setPadding(dp(12), 0, 0, 0) }
         nears.forEachIndexed { i, (m, label) ->
             nearGroup.addView(RadioButton(this).apply {
@@ -58,10 +58,10 @@ class MainActivity : Activity() {
             RouteProfileExtension.instance?.settingsChanged()
         }
         col.addView(nearGroup)
-        col.addView(text("On a route that goes up and down, 500 m keeps the field from staying zoomed between one climb and the next.", 13f))
+        col.addView(text("On a route that goes up and down, ${Units.span(500.0)} keeps the field from staying zoomed between one climb and the next.", 13f))
 
         col.addView(text("On a climb, show", 15f, bold = true).apply { setPadding(0, dp(12), 0, dp(2)) })
-        val spans = listOf(0.0 to "Whole climb", 10_000.0 to "10 km", 5_000.0 to "5 km", 2_000.0 to "2 km")
+        val spans = listOf(0.0 to "Whole climb") + listOf(10_000.0, 5_000.0, 2_000.0).map { it to Units.span(it) }
         val spanGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; setPadding(dp(12), 0, 0, 0) }
         spans.forEachIndexed { i, (m, label) ->
             spanGroup.addView(RadioButton(this).apply {
@@ -75,7 +75,7 @@ class MainActivity : Activity() {
             RouteProfileExtension.instance?.settingsChanged()
         }
         col.addView(spanGroup)
-        col.addView(text("10, 5 or 2 km: on a long climb (a 30 km pass) that much of the road ahead, never past the top. A climb shorter than that is shown whole.", 13f))
+        col.addView(text("${Units.span(10_000.0)}, ${Units.span(5_000.0)} or ${Units.span(2_000.0)}: on a long climb (a ${Units.span(30_000.0)} pass) that much of the road ahead, never past the top. A climb shorter than that is shown whole.", 13f))
 
         col.addView(text("Zoom on these climbs", 15f, bold = true).apply { setPadding(0, dp(12), 0, dp(2)) })
         col.addView(text("A climb's category goes by how much it climbs.", 13f))
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         })
 
         col.addView(text("FIELD PREVIEW", 17f, bold = true).apply { setPadding(0, dp(18), 0, dp(4)) })
-        col.addView(text("Sample route, rider at km 14.5. Sizes of the Karoo 3 cells.", 13f))
+        col.addView(text("Sample route, rider at ${Units.longUnit} ${String.format(java.util.Locale.US, "%.1f", Units.long(14_500.0))}. Sizes of the Karoo 3 cells.", 13f))
         fun preview(label: String, s: ProfileState, w: Int, h: Int) {
             col.addView(text(label, 13f))
             // the real cell size, scaled to the column (the Karoo screen is 480 px, the column a bit less)
@@ -140,8 +140,8 @@ class MainActivity : Activity() {
         preview("Map page, top row (478×126): whole route", ProfileState.sample(Zoom.WHOLE), 478, 126)
         preview("Auto zoom, approaching a climb: the whole climb fitted to the cell", ProfileState.sample(Zoom.CLIMB), 478, 126)
         preview("On the climb: what is left to the top", ProfileState.sample(Zoom.CLIMB, atM = 17_000.0), 478, 126)
-        preview("On the long climb, auto zoom set to 2 km", ProfileState.sample(Zoom.CLIMB, atM = 5_000.0).let { it.copy(climb = it.climbs[0], climbSpanM = 2_000.0) }, 478, 126)
-        preview("A tap with no climb near: next 10 km", ProfileState.sample(Zoom.AHEAD_10), 478, 126)
+        preview("On the long climb, auto zoom set to ${Units.span(2_000.0)}", ProfileState.sample(Zoom.CLIMB, atM = 5_000.0).let { it.copy(climb = it.climbs[0], climbSpanM = 2_000.0) }, 478, 126)
+        preview("A tap with no climb near: next ${Units.span(10_000.0)}", ProfileState.sample(Zoom.AHEAD_10), 478, 126)
         preview("Smooth colours", ProfileState.sample(Zoom.WHOLE).copy(smooth = true), 478, 126)
         preview("Graph only", ProfileState.sample(Zoom.WHOLE).copy(graphOnly = true), 478, 126)
         preview("Graph only, smooth colours", ProfileState.sample(Zoom.WHOLE).copy(graphOnly = true, smooth = true), 478, 126)

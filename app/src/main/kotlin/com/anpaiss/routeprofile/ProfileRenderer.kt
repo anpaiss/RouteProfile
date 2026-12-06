@@ -152,10 +152,11 @@ object ProfileRenderer {
         val numbers = if (state.zoom == Zoom.CLIMB && climb != null) {
             // on the climb: what is left to the top; approaching: the whole climb
             val n = ClimbNumbers.of(p, climb, state.posM)
-            String.format(Locale.US, "%.1f km · +%d m · %d %%", n.distanceM / 1000.0, Math.round(n.ascentM), Math.round(n.gradePct)) +
+            String.format(Locale.US, "%.1f %s · +%d %s · %d %%", Units.long(n.distanceM), Units.longUnit, Units.height(n.ascentM),
+                Units.heightUnit, Math.round(n.gradePct)) +
                 (state.climbTimeText()?.let { " · $it" } ?: "")
-        } else String.format(Locale.US, "%.1f km · +%d m",
-            (state.remainingM ?: 0.0) / 1000.0, Math.round(state.remainingAscentM ?: 0.0))
+        } else String.format(Locale.US, "%.1f %s · +%d %s",
+            Units.long(state.remainingM ?: 0.0), Units.longUnit, Units.height(state.remainingAscentM ?: 0.0), Units.heightUnit)
         text.typeface = condensedBold; text.color = Color.WHITE; text.textSize = lineH * 0.92f
         text.textAlign = Paint.Align.RIGHT
         // never cut on the left: a long line (climb numbers + time to the top) shrinks to fit
@@ -183,7 +184,7 @@ object ProfileRenderer {
         val label = when (state.zoom) {
             Zoom.CLIMB -> climb?.category?.takeIf { it != ClimbCategory.UNCATEGORIZED }?.let { "CLIMB · ${it.label}" } ?: "CLIMB"
             Zoom.WHOLE -> "ROUTE"
-            else -> state.zoom.label
+            else -> state.zoom.label()
         }
         // narrow cell: the numbers matter more than the label
         if (boxGrade == null && 2 * pad + text.measureText(label) + 8 * px + numbersW <= bmp.width - 2 * pad) c.drawText(label, 2 * pad, base, text)

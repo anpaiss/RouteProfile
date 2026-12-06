@@ -11,18 +11,21 @@ enum class Shade { DESCENT, EASY, MODERATE, HARD, STEEP, VERY_STEEP }
  * which is 100 × the climb's elevation gain: so each category is an ascent threshold.
  * The Karoo's climbs carry no category, so we compute it.
  */
-enum class ClimbCategory(val label: String, val minAscentM: Double, val example: String) {
-    UNCATEGORIZED("Uncategorized", 0.0, "overpasses, short ramps"),
-    CAT4("Cat 4", 80.0, "1 km at 8 %"),
-    CAT3("Cat 3", 160.0, "2 km at 8 %"),
-    CAT2("Cat 2", 320.0, "4 km at 8 %"),
-    CAT1("Cat 1", 640.0, "8 km at 8 %"),
-    HC("HC", 800.0, "10 km at 8 %");
+enum class ClimbCategory(val label: String, val minAscentM: Double, private val exampleM: Double) {
+    UNCATEGORIZED("Uncategorized", 0.0, 0.0),
+    CAT4("Cat 4", 80.0, 1_000.0),
+    CAT3("Cat 3", 160.0, 2_000.0),
+    CAT2("Cat 2", 320.0, 4_000.0),
+    CAT1("Cat 1", 640.0, 8_000.0),
+    HC("HC", 800.0, 10_000.0);
+
+    /** "1 km at 8 %", in the rider's units. */
+    val example: String get() = if (exampleM == 0.0) "overpasses, short ramps" else "${Units.span(exampleM)} at 8 %"
 
     /** The plain-words line of the app: "Cat 4 — climbs from 80 m of ascent (e.g. 1 km at 8 %)". */
     val description: String get() =
-        if (this == UNCATEGORIZED) "$label — under ${CAT4.minAscentM.toInt()} m ($example)"
-        else "$label — climbs from ${minAscentM.toInt()} m of ascent (e.g. $example)"
+        if (this == UNCATEGORIZED) "$label — under ${Units.heightText(CAT4.minAscentM)} ($example)"
+        else "$label — climbs from ${Units.heightText(minAscentM)} of ascent (e.g. $example)"
 
     companion object {
         fun ofAscent(ascentM: Double): ClimbCategory =
@@ -203,8 +206,11 @@ class Profile private constructor(val stepM: Double, val ele: DoubleArray, priva
 }
 
 /** WHOLE route, the climb fitted to the cell (CLIMB), or a window of [spanM] around the rider (AHEAD_*). */
-enum class Zoom(val spanM: Double = 0.0, val label: String = "") {
-    WHOLE, CLIMB, AHEAD_10(10_000.0, "NEXT 10 KM"), AHEAD_5(5_000.0, "NEXT 5 KM"), AHEAD_2(2_000.0, "NEXT 2 KM")
+enum class Zoom(val spanM: Double = 0.0) {
+    WHOLE, CLIMB, AHEAD_10(10_000.0), AHEAD_5(5_000.0), AHEAD_2(2_000.0);
+
+    /** "NEXT 10 KM" / "NEXT 6.2 MI": the window views' label in the rider's units. */
+    fun label(): String = if (spanM > 0.0) "NEXT ${Units.span(spanM).uppercase()}" else ""
 }
 
 object ZoomLogic {

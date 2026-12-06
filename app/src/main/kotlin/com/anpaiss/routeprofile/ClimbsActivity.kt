@@ -47,9 +47,9 @@ class ClimbsActivity : Activity() {
             ClimbCategory.HC -> 0xFF8E24AA.toInt() to Color.WHITE
         }
 
-        fun rowText(c: ClimbSpan): String = String.format(Locale.US, "km %.1f  %s  %.1f km  +%d m  %d %%",
-            c.startM / 1000.0, if (c.category == ClimbCategory.UNCATEGORIZED) "Unc." else c.category.label,
-            c.lengthM / 1000.0, Math.round(c.ascentM), Math.round(c.gradePct.takeIf { it > 0 } ?: (c.ascentM / c.lengthM * 100.0)))
+        fun rowText(c: ClimbSpan): String = String.format(Locale.US, "%s %.1f  %s  %.1f %s  +%d %s  %d %%",
+            Units.longUnit, Units.long(c.startM), if (c.category == ClimbCategory.UNCATEGORIZED) "Unc." else c.category.label,
+            Units.long(c.lengthM), Units.longUnit, Units.height(c.ascentM), Units.heightUnit, Math.round(c.gradePct.takeIf { it > 0 } ?: (c.ascentM / c.lengthM * 100.0)))
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -111,7 +111,7 @@ class ClimbsActivity : Activity() {
                     rows.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(6) })
                 }
                 col.addView(ScrollView(this).apply { addView(rows) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-                col.addView(text(String.format(Locale.US, "Ahead: %d climb%s, +%d m", list.ahead, if (list.ahead == 1) "" else "s", Math.round(list.aheadAscentM)), 19f, bold = true)
+                col.addView(text(String.format(Locale.US, "Ahead: %d climb%s, +%d %s", list.ahead, if (list.ahead == 1) "" else "s", Units.height(list.aheadAscentM), Units.heightUnit), 19f, bold = true)
                     .apply { setPadding(0, dp(8), 0, dp(4)) })
             }
         }

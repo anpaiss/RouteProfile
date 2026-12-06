@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -41,13 +40,12 @@ class ClimbFieldDataType(
         fun all(extension: String, state: StateFlow<ProfileState>, visible: StateFlow<Set<String>?>) = listOf(
             ClimbFieldDataType(extension, "to-climb", "TO CLIMB", state, visible, { it.toStartM }, ::distance),
             ClimbFieldDataType(extension, "to-top", "TO TOP", state, visible, { it.toTopM }, ::distance),
-            ClimbFieldDataType(extension, "up-to-top", "UP TO TOP", state, visible, { it.upToTopM }, { "${it.roundToInt()} m" }),
+            ClimbFieldDataType(extension, "up-to-top", "UP TO TOP", state, visible, { it.upToTopM }, Units::heightText),
             ClimbFieldDataType(extension, "grade-to-top", "GRADE TO TOP", state, visible, { it.gradeToTopPct }, { "${it.roundToInt()} %" }),
         )
 
-        /** 995 m and up rounds to "1000 m": from there in km (Gemini 8.A.5). */
-        fun distance(m: Double): String =
-            if (m < 995.0) "${(m / 10.0).roundToInt() * 10} m" else String.format(Locale.US, "%.1f km", m / 1000.0)
+        /** In the rider's units ([Units.distance]). */
+        fun distance(m: Double): String = Units.distance(m)
 
         private val SAMPLE = ClimbFields(toStartM = 1_200.0, toTopM = 3_700.0, upToTopM = 245.0, gradeToTopPct = 8.0)
     }

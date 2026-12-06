@@ -9,6 +9,7 @@ import io.hammerhead.karooext.models.OnNavigationState
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.RideState
 import io.hammerhead.karooext.models.StreamState
+import io.hammerhead.karooext.models.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -105,6 +106,11 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
             }
         }
         consumers += karoo.addConsumer(OnNavigationState.Params, { _ -> }, {}) { e: OnNavigationState -> synchronized(lock) { onNav(e.state) } }
+        // miles and feet for the riders who chose them on the Karoo: the fields redraw with the next state
+        consumers += karoo.addConsumer(UserProfile.Params, { _ -> }, {}) { p: UserProfile ->
+            Units.imperialDistance = p.preferredUnit.distance == UserProfile.PreferredUnit.UnitType.IMPERIAL
+            Units.imperialElevation = p.preferredUnit.elevation == UserProfile.PreferredUnit.UnitType.IMPERIAL
+        }
         // the page being shown: the fields draw only there (Gemini 8.A.2)
         consumers += karoo.addConsumer(ActiveRidePage.Params, { _ -> }, {}) { e: ActiveRidePage ->
             _visible.value = e.page.elements.map { it.dataTypeId }.toSet()
