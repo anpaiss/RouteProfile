@@ -64,7 +64,8 @@ class ClimbFieldDataType(
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope.launch {
             emitter.onNext(UpdateGraphicConfig(showHeader = false))
-            val source = if (config.preview) flowOf(SAMPLE) else state.map { it.fields }
+            // with the units: a change of units draws again at once (Gemini 14.A.1)
+            val source = if (config.preview) flowOf(SAMPLE) else kotlinx.coroutines.flow.combine(state.map { it.fields }, Units.flow) { f, _ -> f }
             // NaN never reaches roundToInt(); the light/dark mode is part of the drawing (Gemini 8.A.4, 8.A.5)
             val texts = source.map { f ->
                 (value(f)?.takeIf { it.isFinite() }?.let(format) ?: "--") to

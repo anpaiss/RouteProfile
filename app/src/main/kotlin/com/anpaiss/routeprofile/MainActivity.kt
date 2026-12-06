@@ -113,7 +113,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(6), 0, dp(6))
             setOnCheckedChangeListener { _, on -> Prefs.setGraphOnly(this@MainActivity, on); RouteProfileExtension.instance?.settingsChanged() }
         })
-        col.addView(text("No top line (view, km and climb to go): the graph takes the whole field, the instant grade stays on the dot.", 13f))
+        col.addView(text("No top line (view, distance and climb to go): the graph takes the whole field, the instant grade stays on the dot.", 13f))
 
         col.addView(text("Climbs popup", 15f, bold = true).apply { setPadding(0, dp(12), 0, dp(2)) })
         col.addView(text("Before the start or with the ride paused, a tap on the field lists the route's climbs, coloured by category, the next one highlighted. " +

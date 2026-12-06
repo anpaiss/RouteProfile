@@ -11,6 +11,14 @@ object Units {
     @Volatile var imperialDistance = false
     @Volatile var imperialElevation = false
 
+    /** (distance, elevation) imperial, for the fields to draw again at once when the rider changes them (Gemini 14.A.1). */
+    val flow = kotlinx.coroutines.flow.MutableStateFlow(false to false)
+
+    fun set(distance: Boolean, elevation: Boolean) {
+        imperialDistance = distance; imperialElevation = elevation
+        flow.value = distance to elevation
+    }
+
     private const val M_PER_MI = 1609.344
     private const val FT_PER_M = 3.28084
 

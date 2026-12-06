@@ -72,7 +72,9 @@ class ProfileDataType(
             val source = if (config.preview) flowOf(ProfileState.sample())
                 // distinct BEFORE the visibility filter: back on the page the last state comes again and is drawn at
                 // once, the Karoo may have lost the view meanwhile (Gemini 9.E.4)
-                else state.map { it.forDrawing() }.distinctUntilChanged().whileVisible(visible, dataTypeId)
+                // with the units: a change of units draws again at once (the same state, so without the 2 s wait)
+                else kotlinx.coroutines.flow.combine(state.map { it.forDrawing() }, Units.flow) { s, u -> s to u }
+                    .distinctUntilChanged().whileVisible(visible, dataTypeId).map { it.first }
             var last: ProfileState? = null
             var drawnAt = 0L
             // The position and the grade at most every 2 s; a tap, a pause or a new route at once (the old

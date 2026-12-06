@@ -108,8 +108,8 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
         consumers += karoo.addConsumer(OnNavigationState.Params, { _ -> }, {}) { e: OnNavigationState -> synchronized(lock) { onNav(e.state) } }
         // miles and feet for the riders who chose them on the Karoo: the fields redraw with the next state
         consumers += karoo.addConsumer(UserProfile.Params, { _ -> }, {}) { p: UserProfile ->
-            Units.imperialDistance = p.preferredUnit.distance == UserProfile.PreferredUnit.UnitType.IMPERIAL
-            Units.imperialElevation = p.preferredUnit.elevation == UserProfile.PreferredUnit.UnitType.IMPERIAL
+            Units.set(p.preferredUnit.distance == UserProfile.PreferredUnit.UnitType.IMPERIAL,
+                p.preferredUnit.elevation == UserProfile.PreferredUnit.UnitType.IMPERIAL)
         }
         // the page being shown: the fields draw only there (Gemini 8.A.2)
         consumers += karoo.addConsumer(ActiveRidePage.Params, { _ -> }, {}) { e: ActiveRidePage ->
