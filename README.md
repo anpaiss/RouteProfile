@@ -5,13 +5,13 @@
 
 # RouteProfile
 
-> **Version 1.0.1** — install the APK from the [latest release](../../releases/latest/download/RouteProfile.apk).
+> **Version 1.1.0** — install the APK from the [latest release](../../releases/latest/download/RouteProfile.apk).
 
 The whole route on the map page, coloured by gradient, on the Hammerhead Karoo: where you are on it, and how many kilometres and metres of climbing are still to go.
 
 ![RouteProfile at the top of the map page: the climb ahead, 8.1 km, +778 m, 10 % (a simulated ride on the Menador)](docs/map.png)
 
-## What's new in the next version (not released yet)
+## What's new in 1.1.0
 
 - **Miles and feet** when the Karoo's profile is set to imperial: the profile, the climb fields, the climbs list, the zoom levels and the settings. The zoom levels keep their length (10, 5, 2 km) and show it in miles (6.2, 3.1, 1.2 mi).
 - **A tap answers at once**: zoom and pause no longer wait up to 2 seconds.
@@ -21,6 +21,8 @@ The whole route on the map page, coloured by gradient, on the Hammerhead Karoo: 
   - The dot and the grade stay to the very end of the route.
   - The climb fields follow the light and dark mode; the climbs list says "in 30 m", not "in 0.0 km".
   - The profile is drawn only while its page is on screen, which saves battery.
+
+Updating from 1.0.x keeps the settings.
 
 ## What it does
 
@@ -88,7 +90,7 @@ Open **RouteProfile** from the Karoo's app list.
 - The elevation comes from the Karoo's route elevation polyline, which carries the distance along the route: resampled every 50 m, the drawing lightly smoothed (250 m); the climb still to do is counted on the unsmoothed samples.
 - The colour bands are about one ninetieth of the window, never under 100 m: 100 m on a climb or the next 10 km, about 500 m on a 45 km route.
 - The field is redrawn at most every 2 seconds, as one bitmap the size of its cell.
-- Metric units only, for now.
+- Kilometres and metres, or miles and feet when the Karoo's profile is set to imperial.
 
 ## Is it safe?
 
