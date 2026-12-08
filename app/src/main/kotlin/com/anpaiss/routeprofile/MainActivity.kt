@@ -44,16 +44,31 @@ class MainActivity : Activity() {
                 .format(java.util.Date(Prefs.locationConsentAt(this))) + "."
             else "Off: your position is not used."
         }
+        fun setLocation(on: Boolean) {
+            Prefs.setLocationConsent(this, on)
+            // off: the extension drops the GPS consumer and forgets the position at once
+            RouteProfileExtension.instance?.settingsChanged()
+            showLocationStatus(on)
+        }
         col.addView(Switch(this).apply {
             text = "Use my location"; textSize = 17f
             isChecked = Prefs.locationConsent(this@MainActivity)
             setPadding(0, dp(8), 0, dp(2))
-            setOnCheckedChangeListener { _, on ->
-                Prefs.setLocationConsent(this@MainActivity, on)
-                // off: the extension drops the GPS consumer and forgets the position at once
-                RouteProfileExtension.instance?.settingsChanged()
-                showLocationStatus(on)
+            lateinit var onChanged: android.widget.CompoundButton.OnCheckedChangeListener
+            onChanged = android.widget.CompoundButton.OnCheckedChangeListener { _, on ->
+                if (on) { setLocation(true); return@OnCheckedChangeListener }
+                // The rider confirms first; cancelled, the switch goes back on and nothing changes
+                fun keepOn() { setOnCheckedChangeListener(null); isChecked = true; setOnCheckedChangeListener(onChanged) }
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Turn off location?")
+                    .setMessage("The route profile stays, but without where you are on it, and the climb fields show \"--\" " +
+                        "until you turn it on again. Your position is never saved, so nothing is deleted.")
+                    .setPositiveButton("Turn off") { _, _ -> setLocation(false) }
+                    .setNegativeButton("Keep it on") { _, _ -> keepOn() }
+                    .setOnCancelListener { keepOn() }
+                    .show()
             }
+            setOnCheckedChangeListener(onChanged)
         })
         showLocationStatus(Prefs.locationConsent(this))
         col.addView(locationStatus)
