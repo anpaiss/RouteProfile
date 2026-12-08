@@ -103,7 +103,7 @@ RouteProfile asks before using your location. At the top of the app page, **Loca
 ## Is it safe?
 
 - The code is all here, open source.
-- `RouteProfile.apk` 1.0.1 on [VirusTotal](https://www.virustotal.com/gui/file/e271015a37ace2e5edad76beb24b872d31bd79924017eb6a00bac03e2cdef020): none of the 66 engines flag it.
+- `RouteProfile.apk` 1.1.0 on [VirusTotal](https://www.virustotal.com/gui/file/649e5e682ad3f9cb8efd07cfdbefe2538624b324d0e04969d42b93feb02bb55f): none of the 63 engines flag it.
 - Its SHA-256 is `e271015a37ace2e5edad76beb24b872d31bd79924017eb6a00bac03e2cdef020`; compare it with the file you downloaded (`certutil -hashfile RouteProfile.apk SHA256` on Windows, `sha256sum RouteProfile.apk` elsewhere).
 - The APK is built by GitHub Actions from the tagged source, with a signed provenance; each release's notes link its VirusTotal report. Check the provenance with `gh attestation verify RouteProfile.apk -R anpaiss/RouteProfile`.
 - It asks for no permission and makes no network call: it only reads what the Karoo shares with extensions.
