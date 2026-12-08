@@ -5,11 +5,24 @@
 
 # RouteProfile
 
-> **Version 1.1.0** — install the APK from the [latest release](../../releases/latest/download/RouteProfile.apk).
+> **Version 1.2.0** — install the APK from the [latest release](../../releases/latest/download/RouteProfile.apk).
+
+> [!IMPORTANT]
+> **Location is off until you turn it on.** After installing or updating to 1.2.0, open RouteProfile on the Karoo and turn on **Use my location** at the top of the app page. Your position says where you live and where you ride, so whether RouteProfile may use it is your choice, made knowingly. Until you turn it on, the profile is drawn without your position and the climb fields show "--". See [Privacy and location](#privacy-and-location).
 
 The whole route on the map page, coloured by gradient, on the Hammerhead Karoo: where you are on it, and how many kilometres and metres of climbing are still to go.
 
 ![RouteProfile at the top of the map page: the climb ahead, 8.1 km, +778 m, 10 % (a simulated ride on the Menador)](docs/map.png)
+
+## What's new in 1.2.0
+
+**After updating, open RouteProfile on the Karoo and turn on "Use my location".** It starts switched off, also for those who update. Without it the profile of the route is still drawn, but without your position on it, and the climb fields show "--".
+
+Why: your position says where you live and where you ride. Whether an extension may use it should be your choice, made knowingly, not something it takes for granted. So it starts off, and you decide.
+
+- **Your location, your choice**: a "Use my location" switch at the top of the app. RouteProfile never saved or sent your position; now it also asks before using it. Turning it off asks first.
+
+Updating keeps the settings.
 
 ## What's new in 1.1.0
 
