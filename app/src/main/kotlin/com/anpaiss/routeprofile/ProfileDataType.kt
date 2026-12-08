@@ -46,7 +46,8 @@ class ProfileDataType(
         /** A change the rider made or must see now (a tap, a pause, a new route, the settings): no 2 s wait. */
         fun urgent(a: ProfileState, b: ProfileState): Boolean =
             a.profile !== b.profile || a.zoom != b.zoom || a.paused != b.paused || a.smooth != b.smooth ||
-                a.graphOnly != b.graphOnly || a.climb != b.climb || a.climbSpanM != b.climbSpanM
+                a.graphOnly != b.graphOnly || a.climb != b.climb || a.climbSpanM != b.climbSpanM ||
+                a.locationOff != b.locationOff
     }
 
     override fun startStream(emitter: Emitter<StreamState>) {

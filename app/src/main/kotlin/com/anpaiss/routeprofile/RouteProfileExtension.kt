@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
  * along the route), where the rider is on it, and the climbs; keeps one [ProfileState] for the field.
  *
  * Position: routeDistance - DISTANCE_TO_DESTINATION when the Karoo publishes it (as boschRange),
- * otherwise the GPS fix projected onto the route line.
+ * otherwise the GPS fix projected onto the route line. Only with the rider's yes in the app ([Prefs.locationConsent]):
+ * without it no position is read or kept, and the profile draws without the rider on it.
  */
 class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION_NAME) {
 
@@ -35,6 +36,8 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
 
     private lateinit var karoo: KarooSystemService
     private val consumers = mutableListOf<String>()
+    /** The GPS consumer, added only while the rider allows the location and removed at once when not. */
+    private var locationConsumer: String? = null
     private val _state = MutableStateFlow(ProfileState())
     val state: StateFlow<ProfileState> get() = _state
     /**
@@ -73,6 +76,8 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
         synchronized(lock) {
             consumers.forEach { runCatching { karoo.removeConsumer(it) } }
             consumers.clear()
+            locationConsumer?.let { runCatching { karoo.removeConsumer(it) } }
+            locationConsumer = null
         }
         karoo.disconnect()
         if (instance === this) instance = null
@@ -121,7 +126,8 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
             val v = (e.state as? StreamState.Streaming)?.dataPoint?.values?.get(DataType.Field.DISTANCE_TO_DESTINATION)
             synchronized(lock) {
                 val len = routeLengthM
-                karooPosM = if (v != null && len != null && v >= 0) (len - v).coerceIn(0.0, len) else null
+                // the distance left is the rider's place on the route: kept only with the rider's yes
+                karooPosM = if (v != null && len != null && v >= 0 && Prefs.locationConsent(this)) (len - v).coerceIn(0.0, len) else null
                 publish()
             }
         }
@@ -134,8 +140,10 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
             val m = v?.get(TOP_M_FIELD)
             // the Karoo passes on only the main value of another extension's stream (14/11/2026: "top_m" never
             // arrived), so the metres to the top are a check when present, not a requirement
+            // BetterETA's time comes from the rider's position too: kept only with the rider's yes
             synchronized(lock) {
-                _state.value = _state.value.copy(betterTop = if (sec != null && sec >= 0 && sec.isFinite()) sec to (m ?: -1.0) else null)
+                val ok = Prefs.locationConsent(this)
+                _state.value = _state.value.copy(betterTop = if (ok && sec != null && sec >= 0 && sec.isFinite()) sec to (m ?: -1.0) else null)
             }
         }
         // speed: moving without recording (a ride not started yet, or KarooSim) still counts as riding for the tap
@@ -154,12 +162,25 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
             val g = (e.state as? StreamState.Streaming)?.dataPoint?.values?.get(DataType.Field.ELEVATION_GRADE)
             synchronized(lock) { _state.value = _state.value.copy(gradePct = g?.takeIf { it.isFinite() }) }
         }
-        consumers += karoo.addConsumer(OnLocationChanged.Params, { _ -> }, {}) { e: OnLocationChanged ->
-            synchronized(lock) {
-                val p = projection ?: return@addConsumer
-                gpsPosM = p.along(e.lat, e.lng, hintM = gpsPosM ?: karooPosM)
-                publish()
+        updateLocationConsumer()
+    }
+
+    /** The GPS fix only while the rider allows it: the consumer is added on yes and removed on no. */
+    private fun updateLocationConsumer() {
+        val ok = Prefs.locationConsent(this)
+        if (ok && locationConsumer == null) {
+            locationConsumer = karoo.addConsumer(OnLocationChanged.Params, { _ -> }, {}) { e: OnLocationChanged ->
+                synchronized(lock) {
+                    // a fix already on its way when the rider said no is dropped
+                    if (!Prefs.locationConsent(this)) return@addConsumer
+                    val p = projection ?: return@addConsumer
+                    gpsPosM = p.along(e.lat, e.lng, hintM = gpsPosM ?: karooPosM)
+                    publish()
+                }
             }
+        } else if (!ok) locationConsumer?.let {
+            runCatching { karoo.removeConsumer(it) }
+            locationConsumer = null
         }
     }
 
@@ -229,6 +250,9 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
     }
 
     private fun publish() {
+        // no yes from the rider: forget any position at once, the profile draws without the rider
+        val located = Prefs.locationConsent(this)
+        if (!located) { karooPosM = null; gpsPosM = null }
         val s = _state.value
         // never past the profile's end: it stops up to one step short of the Karoo's route length, and the dot
         // and the grade vanished in the last metres (Gemini 8.A.4)
@@ -242,7 +266,9 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
         // the 10/5/2 km choice applies to the automatic climb view; a tapped CLIMB shows the whole climb
         _state.value = s.copy(posM = pos, zoom = m ?: auto, climb = climb, climbSpanM = if (m == null) Prefs.autoSpanM(this) else 0.0,
             smooth = Prefs.smooth(this), graphOnly = Prefs.graphOnly(this),
-            fields = ClimbFields.of(s.profile, s.climbs, pos, Prefs.zoomCategories(this)))
+            betterTop = if (located) s.betterTop else null, locationOff = !located,
+            // the climb fields count from the rider: without the position they would count from the start
+            fields = if (located) ClimbFields.of(s.profile, s.climbs, pos, Prefs.zoomCategories(this)) else ClimbFields())
     }
 
     private fun total(s: ProfileState) = s.profile?.totalM ?: 0.0
@@ -255,6 +281,9 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
         _state.value = s.copy(zoom = z, climbSpanM = 0.0)
     }
 
-    /** The app page changed the auto-zoom switch. */
-    fun settingsChanged() = synchronized(lock) { manual = null; publish() }
+    /** The app page changed a setting (auto zoom, look, or the location switch). */
+    fun settingsChanged() = synchronized(lock) {
+        if (subscribed) updateLocationConsumer()
+        manual = null; publish()
+    }
 }

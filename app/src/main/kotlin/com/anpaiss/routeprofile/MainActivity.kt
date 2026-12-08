@@ -30,6 +30,33 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(4))
         }
         col.addView(text("RouteProfile", 26f, bold = true))
+
+        // First on the page: the rider decides before the position is ever used
+        col.addView(text("Location", 18f, bold = true).apply { setPadding(0, dp(8), 0, dp(2)) })
+        col.addView(text("RouteProfile needs your permission. During a ride it uses your Karoo's position (its distance to the " +
+            "destination, or the GPS fix placed on the route line) to show where you are on the profile of the route you load, " +
+            "and to count the climb fields from there. If BetterETA is installed, its time to the top is shown with the climb. " +
+            "Your position stays on the Karoo and is not saved or sent anywhere. Turn this off at any time: RouteProfile stops " +
+            "using your position at once (the profile still shows, without your place on it).", 14f))
+        val locationStatus = text("", 13f)
+        fun showLocationStatus(on: Boolean) {
+            locationStatus.text = if (on) "On since " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                .format(java.util.Date(Prefs.locationConsentAt(this))) + "."
+            else "Off: your position is not used."
+        }
+        col.addView(Switch(this).apply {
+            text = "Use my location"; textSize = 17f
+            isChecked = Prefs.locationConsent(this@MainActivity)
+            setPadding(0, dp(8), 0, dp(2))
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setLocationConsent(this@MainActivity, on)
+                // off: the extension drops the GPS consumer and forgets the position at once
+                RouteProfileExtension.instance?.settingsChanged()
+                showLocationStatus(on)
+            }
+        })
+        showLocationStatus(Prefs.locationConsent(this))
+        col.addView(locationStatus)
         col.addView(text("The whole route's elevation, coloured by gradient, with where you are and the distance and climb still to go. " +
             "Put \"Route profile\" in the top row of the map page, full width (add it as the third field, or alone): at the bottom it would cover your position arrow. " +
             "Tap the field: whole route, the climb (when one is near), next ${Units.span(10_000.0)}, ${Units.span(5_000.0)}, ${Units.span(2_000.0)}, whole route again; before the start or with the ride paused, the list of the climbs.", 15f))

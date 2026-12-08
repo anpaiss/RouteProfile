@@ -92,6 +92,14 @@ Open **RouteProfile** from the Karoo's app list.
 - The field is redrawn at most every 2 seconds, as one bitmap the size of its cell.
 - Kilometres and metres, or miles and feet when the Karoo's profile is set to imperial.
 
+## Privacy and location
+
+RouteProfile asks before using your location. At the top of the app page, **Location** says what it does with it, and the **Use my location** switch is off until you turn it on.
+
+- **On**: during a ride it uses your Karoo's position (its distance to the destination, or the GPS fix placed on the route line) to show where you are on the route's profile and to count the climb fields from there. If BetterETA is installed, its time to the top is shown with the climb.
+- **Off** (the default, and at any time): it stops at once, without a restart. It no longer reads the GPS fix and forgets the position it had; the profile still shows, without the rider and with **LOCATION OFF** on its top line, and the climb fields show `--`.
+- Your position stays on the Karoo: it is kept only in memory during the ride, never saved to a file and never sent anywhere. The app stores only your settings, and the time you turned the switch on.
+
 ## Is it safe?
 
 - The code is all here, open source.

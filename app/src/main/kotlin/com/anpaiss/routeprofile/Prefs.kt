@@ -10,6 +10,8 @@ object Prefs {
     private const val AUTO_NEAR_M = "auto_near_m"
     private const val SMOOTH = "smooth_colours"
     private const val GRAPH_ONLY = "graph_only"
+    private const val LOCATION_CONSENT = "location_consent"
+    private const val LOCATION_CONSENT_AT = "location_consent_at"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -36,6 +38,18 @@ object Prefs {
     fun graphOnly(c: Context): Boolean = sp(c).getBoolean(GRAPH_ONLY, false)
 
     fun setGraphOnly(c: Context, on: Boolean) { sp(c).edit().putBoolean(GRAPH_ONLY, on).apply() }
+
+    /** The rider's yes to using the Karoo's position (default no): asked before the position is used, revocable. */
+    fun locationConsent(c: Context): Boolean = sp(c).getBoolean(LOCATION_CONSENT, false)
+
+    /** When the rider said yes (ms), 0 = never or revoked. */
+    fun locationConsentAt(c: Context): Long = sp(c).getLong(LOCATION_CONSENT_AT, 0L)
+
+    fun setLocationConsent(c: Context, on: Boolean) {
+        val e = sp(c).edit().putBoolean(LOCATION_CONSENT, on)
+        if (on) e.putLong(LOCATION_CONSENT_AT, System.currentTimeMillis()) else e.remove(LOCATION_CONSENT_AT)
+        e.apply()
+    }
 
     /** Uncategorized climbs (an overpass, a short ramp) off by default, all the others on. */
     fun zoomOn(c: Context, cat: ClimbCategory): Boolean =

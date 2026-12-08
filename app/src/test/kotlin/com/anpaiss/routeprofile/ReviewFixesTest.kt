@@ -36,4 +36,9 @@ class ReviewFixesTest {
         assertTrue(ProfileDataType.urgent(s, s.copy(paused = true)))
         assertFalse(ProfileDataType.urgent(s, s.copy(posM = 15_000.0, gradePct = 7.0)))
     }
+
+    @Test fun `turning the location off redraws at once`() {
+        val s = ProfileState.sample()
+        assertTrue(ProfileDataType.urgent(s, s.copy(posM = null, locationOff = true)))
+    }
 }

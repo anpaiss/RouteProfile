@@ -181,7 +181,7 @@ object ProfileRenderer {
         val numbersW = text.measureText(numbers)
         text.typeface = condensed; text.color = LABEL; text.textSize = lineH * 0.62f
         text.textAlign = Paint.Align.LEFT
-        val label = when (state.zoom) {
+        val label = if (state.locationOff) "LOCATION OFF" else when (state.zoom) {
             Zoom.CLIMB -> climb?.category?.takeIf { it != ClimbCategory.UNCATEGORIZED }?.let { "CLIMB · ${it.label}" } ?: "CLIMB"
             Zoom.WHOLE -> "ROUTE"
             else -> state.zoom.label()

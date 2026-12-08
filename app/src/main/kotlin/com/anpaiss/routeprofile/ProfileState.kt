@@ -25,6 +25,8 @@ data class ProfileState(
     val paused: Boolean = false,
     /** The Karoo's own instant grade (%), as its Grade field shows it; null = no value. */
     val gradePct: Double? = null,
+    /** The rider has not allowed the location: no rider on the profile, "LOCATION OFF" on the top line. */
+    val locationOff: Boolean = false,
 ) {
     /** "0:24" for the CLIMB line when BetterETA's top is this climb's top (within [TOP_MATCH_M]); else null. */
     fun climbTimeText(): String? {
