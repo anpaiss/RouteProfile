@@ -120,3 +120,6 @@ jobs:
           artifacts: "RouteProfile.apk,app/manifest.json"
           bodyFile: release-body.md
           generateReleaseNotes: true
+          # A tag with a dash (v1.2.1-beta1) is a test build: a pre-release, never the latest the Karoo updates to
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          makeLatest: ${{ !contains(github.ref_name, '-') }}
