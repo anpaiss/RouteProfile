@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "com.anpaiss.routeprofile"
-        minSdk        = 31
+        minSdk        = 26
         targetSdk     = 34
         versionCode   = appVersionCode
         versionName   = releaseVersion
