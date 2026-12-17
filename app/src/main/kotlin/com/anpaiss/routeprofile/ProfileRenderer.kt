@@ -29,6 +29,7 @@ object ProfileRenderer {
     const val BG = 0xFF000000.toInt()
     const val LABEL = 0xFFB0B0B0.toInt()
     const val RIDER = 0xFF1E88FF.toInt()
+    private const val MAX_BYTES = 900_000L
 
     /**
      * The panels' day look (Andrea 17/12/2026, "stili COERENTI"): white like every panel by day, the grade colours
@@ -140,11 +141,15 @@ object ProfileRenderer {
     }
 
     fun render(state: ProfileState, w: Int, h: Int, density: Float, ink: Ink = Ink(false)): Bitmap {
-        val bmp = Bitmap.createBitmap(max(w, 40), max(h, 30), Bitmap.Config.ARGB_8888)
+        // A full page (478x642) in ARGB_8888 is 1.2 MB, over what a RemoteViews carries (about 1 MB): there half
+        // the bytes (RGB_565, square corners, no transparency) so the field never stays blank (Antigravity, Stili 05)
+        val big = max(w, 40).toLong() * max(h, 30) * 4 > MAX_BYTES
+        val bmp = Bitmap.createBitmap(max(w, 40), max(h, 30), if (big) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val px = density   // 1 dp
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink.bg }
-        c.drawRoundRect(RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat()), 6 * px, 6 * px, bg)
+        if (big) c.drawColor(ink.bg)
+        else c.drawRoundRect(RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat()), 6 * px, 6 * px, bg)
 
         val p = state.profile
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = condensed }
