@@ -38,7 +38,7 @@ object ProfileRenderer {
         val bg = if (light) 0xFFFFFFFF.toInt() else BG
         val label = if (light) 0xFF616161.toInt() else LABEL
         val text = if (light) 0xFF000000.toInt() else Color.WHITE
-        val done = if (light) 0xFFBDBDBD.toInt() else DONE
+        val done = if (light) 0xFF9E9E9E.toInt() else DONE   // 2.7:1 on white (Antigravity, Stili 05)
         val line = if (light) 0xFF212121.toInt() else Color.WHITE
     }
 
