@@ -142,6 +142,18 @@ class MainActivity : Activity() {
         }
 
         col.addView(text("Look", 15f, bold = true).apply { setPadding(0, dp(12), 0, dp(2)) })
+        col.addView(text("Fields style (the same in every extension of ours): Panels and Background panel white by day, black at night as the Karoo; Classic the look before.", 13f))
+        col.addView(android.widget.Spinner(this).apply {
+            val styles = com.anpaiss.karoopanels.PanelStyle.entries
+            adapter = android.widget.ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, styles.map { it.label })
+            setSelection(styles.indexOf(Prefs.style(this@MainActivity)), false)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    Prefs.setStyle(this@MainActivity, styles[position]); recreate()   // the preview below in the new look
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            }
+        })
         col.addView(Switch(this).apply {
             text = "Smooth colours"; textSize = 16f
             isChecked = Prefs.smooth(this@MainActivity)
@@ -175,7 +187,8 @@ class MainActivity : Activity() {
             val colW = resources.displayMetrics.widthPixels - dp(32)
             val shownW = if (w >= 400) colW else w * colW / 478
             col.addView(ImageView(this).apply {
-                setImageBitmap(ProfileRenderer.render(s, w, h, d))
+                setImageBitmap(ProfileRenderer.render(s, w, h, d, ProfileRenderer.Ink(
+                    Prefs.style(this@MainActivity).isPanel && !com.anpaiss.karoopanels.PanelTheme.isNight(resources.configuration))))
                 scaleType = ImageView.ScaleType.FIT_XY
             }, LinearLayout.LayoutParams(shownW, shownW * h / w).apply { bottomMargin = dp(8) })
         }

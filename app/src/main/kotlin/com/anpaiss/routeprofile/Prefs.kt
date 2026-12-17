@@ -1,6 +1,11 @@
 package com.anpaiss.routeprofile
 
 import android.content.Context
+import android.content.SharedPreferences
+import com.anpaiss.karoopanels.PanelStyle
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 /** Settings of the app page. */
 object Prefs {
@@ -13,7 +18,22 @@ object Prefs {
     private const val LOCATION_CONSENT = "location_consent"
     private const val LOCATION_CONSENT_AT = "location_consent_at"
 
+    private const val STYLE = "field_style"
+
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** The fields' look, the same choice as in every extension of ours (Andrea 17/12/2026); Classic = the look before. */
+    fun style(c: Context): PanelStyle = PanelStyle.of(sp(c).getString(STYLE, null))
+    fun setStyle(c: Context, s: PanelStyle) { sp(c).edit().putString(STYLE, s.name).apply() }
+
+    /** The style now and at every change, for the fields to redraw at once. */
+    fun styleFlow(c: Context): Flow<PanelStyle> = callbackFlow {
+        val prefs = sp(c)
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == STYLE) trySend(style(c)) }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        send(style(c))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
+    }
 
     fun autoZoom(c: Context): Boolean = sp(c).getBoolean(AUTO_ZOOM, true)
 

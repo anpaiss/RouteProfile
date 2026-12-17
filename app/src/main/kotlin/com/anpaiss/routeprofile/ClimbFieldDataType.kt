@@ -1,7 +1,6 @@
 package com.anpaiss.routeprofile
 
 import android.content.Context
-import android.content.res.Configuration
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.Emitter
 import io.hammerhead.karooext.internal.ViewEmitter
@@ -50,6 +49,18 @@ class ClimbFieldDataType(
         private val SAMPLE = ClimbFields(toStartM = 1_200.0, toTopM = 3_700.0, upToTopM = 245.0, gradeToTopPct = 8.0)
     }
 
+    /** The panels' look (Andrea 17/12/2026, "stili COERENTI"): the number big, no colour (the climb's numbers need none). */
+    private fun panel(context: Context, config: ViewConfig, text: String, night: Boolean): android.widget.RemoteViews {
+        val (w, h) = config.viewSize
+        val m = com.anpaiss.karoopanels.PanelModel(w = w, h = h,
+            wants = com.anpaiss.karoopanels.PanelLayout.Wants(side = false, bar = false, graph = false),
+            title = title, text = text, template = if (dataTypeId.endsWith("grade-to-top")) "00 %" else if (dataTypeId.endsWith("up-to-top")) "0000 m" else "00.0 km",
+            align = com.anpaiss.karoopanels.Align.CENTER, font = com.anpaiss.karoopanels.NumberFont.CONDENSED, digitH = 0f,
+            textZone = null, missing = text.none { it.isDigit() }, side = emptyList(), bar = null, graph = null, edge = null,
+            split = null, night = night)
+        return com.anpaiss.karoopanels.PanelView.field(context, m.copy(digitH = com.anpaiss.karoopanels.PanelView.digitHeight(context, m)), band = false)
+    }
+
     override fun startStream(emitter: Emitter<StreamState>) {
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope.launch {
@@ -67,13 +78,15 @@ class ClimbFieldDataType(
             // with the units: a change of units draws again at once (Gemini 14.A.1)
             val source = if (config.preview) flowOf(SAMPLE) else kotlinx.coroutines.flow.combine(state.map { it.fields }, Units.flow) { f, _ -> f }
             // NaN never reaches roundToInt(); the light/dark mode is part of the drawing (Gemini 8.A.4, 8.A.5)
-            val texts = source.map { f ->
-                (value(f)?.takeIf { it.isFinite() }?.let(format) ?: "--") to
-                    (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
+            val texts = kotlinx.coroutines.flow.combine(source.map { f -> value(f)?.takeIf { it.isFinite() }?.let(format) ?: "--" },
+                Prefs.styleFlow(context), com.anpaiss.karoopanels.PanelNight.of(context, config.preview)) { text, style, night ->
+                Triple(text, style, night)   // the night is part of the drawing (Gemini 8.A.5)
             }.distinctUntilChanged()
             val shown = if (config.preview) texts else texts.whileVisible(visible, dataTypeId)
-            shown.collect { (text, _) ->
-                try { emitter.updateView(NativeField.views(context, config, title, text)) } catch (_: Exception) { }
+            shown.collect { (text, style, night) ->
+                try {
+                    emitter.updateView(if (style.isPanel) panel(context, config, text, night) else NativeField.views(context, config, title, text))
+                } catch (_: Exception) { }
             }
         }
         emitter.setCancellable { scope.cancel() }

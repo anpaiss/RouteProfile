@@ -65,8 +65,14 @@ class RouteProfileExtension : KarooExtension("routeprofile", BuildConfig.VERSION
 
     override val types by lazy { listOf(ProfileDataType(extension, state, visible)) + ClimbFieldDataType.all(extension, state, visible) }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.anpaiss.karoopanels.PanelNight.set(newConfig)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        com.anpaiss.karoopanels.PanelNight.set(resources.configuration)   // the panels follow the Karoo's day and night
         instance = this
         karoo = KarooSystemService(applicationContext)
         karoo.connect { ok -> if (ok) subscribe() }

@@ -30,6 +30,18 @@ object ProfileRenderer {
     const val LABEL = 0xFFB0B0B0.toInt()
     const val RIDER = 0xFF1E88FF.toInt()
 
+    /**
+     * The panels' day look (Andrea 17/12/2026, "stili COERENTI"): white like every panel by day, the grade colours
+     * unchanged; at night and in Classic the black of before. The inks of karoopanels' PanelInk.
+     */
+    class Ink(val light: Boolean) {
+        val bg = if (light) 0xFFFFFFFF.toInt() else BG
+        val label = if (light) 0xFF616161.toInt() else LABEL
+        val text = if (light) 0xFF000000.toInt() else Color.WHITE
+        val done = if (light) 0xFFBDBDBD.toInt() else DONE
+        val line = if (light) 0xFF212121.toInt() else Color.WHITE
+    }
+
     fun colorOf(s: Shade) = when (s) {
         Shade.DESCENT -> DESCENT; Shade.EASY -> EASY; Shade.MODERATE -> MODERATE
         Shade.HARD -> HARD; Shade.STEEP -> STEEP; Shade.VERY_STEEP -> VERY_STEEP
@@ -89,7 +101,7 @@ object ProfileRenderer {
      * the profile under an x range.
      */
     private fun drawBigGrade(c: Canvas, g: Double, rx: Float, left: Float, right: Float, top: Float,
-                             px: Float, smooth: Boolean, topOfProfile: (Pair<Float, Float>) -> Float) {
+                             px: Float, smooth: Boolean, ink: Ink, topOfProfile: (Pair<Float, Float>) -> Float) {
         val gap = 10 * px
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = condensedBold; textAlign = Paint.Align.CENTER
@@ -121,20 +133,23 @@ object ProfileRenderer {
         val x0 = bestX; val bw = bestW; val free = bestFree
         // vertically centred in the free space (cap height ~0.72 of the text size)
         val base = top + 3 * px + free / 2 + p.textSize * 0.36f
+        // on white the light colours (green, yellow) need an edge to be read
+        if (ink.light) c.drawText(label, x0 + bw / 2, base, Paint(p).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2.5f * px; color = ink.text })
         c.drawText(label, x0 + bw / 2, base, p)
     }
 
-    fun render(state: ProfileState, w: Int, h: Int, density: Float): Bitmap {
+    fun render(state: ProfileState, w: Int, h: Int, density: Float, ink: Ink = Ink(false)): Bitmap {
         val bmp = Bitmap.createBitmap(max(w, 40), max(h, 30), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val px = density   // 1 dp
-        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BG }
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink.bg }
         c.drawRoundRect(RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat()), 6 * px, 6 * px, bg)
 
         val p = state.profile
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = condensed }
         if (p == null) {
-            text.color = LABEL; text.textSize = 19 * px; text.textAlign = Paint.Align.CENTER
+            text.color = ink.label; text.textSize = 19 * px; text.textAlign = Paint.Align.CENTER
             c.drawText("No route", bmp.width / 2f, bmp.height / 2f + 7 * px, text)
             return bmp
         }
@@ -157,7 +172,7 @@ object ProfileRenderer {
                 (state.climbTimeText()?.let { " · $it" } ?: "")
         } else String.format(Locale.US, "%.1f %s · +%d %s",
             Units.long(state.remainingM ?: 0.0), Units.longUnit, Units.height(state.remainingAscentM ?: 0.0), Units.heightUnit)
-        text.typeface = condensedBold; text.color = Color.WHITE; text.textSize = lineH * 0.92f
+        text.typeface = condensedBold; text.color = ink.text; text.textSize = lineH * 0.92f
         text.textAlign = Paint.Align.RIGHT
         // never cut on the left: a long line (climb numbers + time to the top) shrinks to fit
         var boxW = 0f
@@ -179,7 +194,7 @@ object ProfileRenderer {
         val base = pad + lineH * 0.82f
         c.drawText(numbers, bmp.width - 2 * pad, base, text)
         val numbersW = text.measureText(numbers)
-        text.typeface = condensed; text.color = LABEL; text.textSize = lineH * 0.62f
+        text.typeface = condensed; text.color = ink.label; text.textSize = lineH * 0.62f
         text.textAlign = Paint.Align.LEFT
         val label = if (state.locationOff) "LOCATION OFF" else when (state.zoom) {
             Zoom.CLIMB -> climb?.category?.takeIf { it != ClimbCategory.UNCATEGORIZED }?.let { "CLIMB · ${it.label}" } ?: "CLIMB"
@@ -229,9 +244,9 @@ object ProfileRenderer {
             fill.shader = LinearGradient(left, 0f, right, 0f, cs, xs, Shader.TileMode.CLAMP)
             c.drawPath(area(from, to), fill)
             fill.shader = null
-            if (pos != null && pos > from) { fill.color = DONE; c.drawPath(area(from, minOf(pos, to)), fill) }
+            if (pos != null && pos > from) { fill.color = ink.done; c.drawPath(area(from, minOf(pos, to)), fill) }
         } else for (b in bands) {
-            fill.color = if (pos != null && b.toM <= pos) DONE else colorOf(b.shade)
+            fill.color = if (pos != null && b.toM <= pos) ink.done else colorOf(b.shade)
             val path = Path()
             path.moveTo(x(b.fromM), bottom)
             var d = b.fromM
@@ -246,10 +261,10 @@ object ProfileRenderer {
                 var dd = b.fromM
                 while (dd < pos) { done.lineTo(x(dd), y(p.elevationAt(dd))); dd += p.stepM / 2 }
                 done.lineTo(x(pos), y(p.elevationAt(pos))); done.lineTo(x(pos), bottom); done.close()
-                fill.color = DONE; c.drawPath(done, fill)
+                fill.color = ink.done; c.drawPath(done, fill)
             }
         }
-        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE; strokeWidth = 1.6f * px }
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = ink.line; strokeWidth = 1.6f * px }
         val outline = Path()
         var d = from
         outline.moveTo(x(d), y(p.elevationAt(d)))
@@ -257,7 +272,7 @@ object ProfileRenderer {
         c.drawPath(outline, line)
 
         if (!small && pos != null && pos in from..to) state.gradePct?.let { g ->
-            drawBigGrade(c, g, x(pos), left, right, top, px, state.smooth) { xs ->
+            drawBigGrade(c, g, x(pos), left, right, top, px, state.smooth, ink) { xs ->
                 // highest point of the profile under the screen x range [xs.first, xs.second]
                 val a = from + (xs.first - left) / (right - left) * span
                 val b = from + (xs.second - left) / (right - left) * span

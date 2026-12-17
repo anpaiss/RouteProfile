@@ -76,20 +76,26 @@ class ProfileDataType(
                 // with the units: a change of units draws again at once (the same state, so without the 2 s wait)
                 else kotlinx.coroutines.flow.combine(state.map { it.forDrawing() }, Units.flow) { s, u -> s to u }
                     .distinctUntilChanged().whileVisible(visible, dataTypeId).map { it.first }
+            // the panels' white by day (Panels, Background panel); a new style or the night redraws at once
+            val look = kotlinx.coroutines.flow.combine(Prefs.styleFlow(context), com.anpaiss.karoopanels.PanelNight.of(context, config.preview)) { st, night ->
+                ProfileRenderer.Ink(light = st.isPanel && !night) }
+            var ink = ProfileRenderer.Ink(false)
             var last: ProfileState? = null
             var drawnAt = 0L
             // The position and the grade at most every 2 s; a tap, a pause or a new route at once (the old
             // delay() after each drawing held a tap up to 2 s, Gemini 8.A.2). A newer state cancels the wait.
-            source.collectLatest { s ->
+            kotlinx.coroutines.flow.combine(source, look) { s, k -> s to k }.collectLatest { (s, k) ->
+                val inkChanged = k.light != ink.light
+                ink = k
                 val prev = last
                 // the same state again = back on the page: at once, like an urgent change
-                if (prev != null && s != prev && !urgent(prev, s)) {
+                if (prev != null && s != prev && !urgent(prev, s) && !inkChanged) {
                     val wait = REDRAW_MS - (System.currentTimeMillis() - drawnAt)
                     if (wait > 0) delay(wait)
                 }
                 try {
                     val views = RemoteViews(context.packageName, R.layout.view_profile)
-                    views.setImageViewBitmap(R.id.iv, ProfileRenderer.render(s, w, h, density))
+                    views.setImageViewBitmap(R.id.iv, ProfileRenderer.render(s, w, h, density, ink))
                     (if (s.paused) climbsPopup else tap)?.let { views.setOnClickPendingIntent(R.id.root, it) }
                     emitter.updateView(views)
                 } catch (_: Exception) { /* never take the field down with a drawing error */ }
